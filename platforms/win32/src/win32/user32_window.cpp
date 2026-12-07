@@ -1264,7 +1264,20 @@ void PumpEmbedded() {
       HostLinkSend("layer " + std::to_string(g_embed.context));
   }
   std::vector<std::string> lines;
-  HostLinkReadLines(&lines);
+  // The front end gone (quit or crashed) takes the window this game draws
+  // into: nothing shows any more and no input comes, so quit like the
+  // front end asked, and end the process if the game does not stop itself.
+  static uint64_t gone_at = 0;
+  if (!HostLinkReadLines(&lines)) {
+    if (!gone_at) {
+      gone_at = SDL_GetTicks();
+      WarnF("host link: front end gone, quitting\n");
+      lines.push_back("quit");
+    } else if (SDL_GetTicks() - gone_at > 5000) {
+      WarnF("host link: front end gone 5 s ago, ending the process\n");
+      std::_Exit(0);
+    }
+  }
   const SDL_WindowID id = sdl ? SDL_GetWindowID(sdl) : 0;
   for (const std::string& line : lines) {
     SDL_Event e{};

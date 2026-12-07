@@ -77,8 +77,9 @@ bool HostEmbedded();
 // <ID>_EMBED is set, whether or not this system can do it (a front end
 // asking for it has its fullscreen in a Space of its own).
 bool HostEmbedRequested();
-// Embedded: the lines the front end sent since the last call.
-void HostLinkReadLines(std::vector<std::string>* out);
+// Embedded: the lines the front end sent since the last call. False once
+// the front end is gone (its window, and so the game's picture, with it).
+bool HostLinkReadLines(std::vector<std::string>* out);
 // Embedded: sends `line` and waits for the answer that starts with
 // `prefix` (other lines wait for HostLinkReadLines). False if the front
 // end went away.

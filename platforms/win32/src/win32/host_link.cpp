@@ -4,6 +4,7 @@
 
 #include <dlfcn.h>
 #include <poll.h>
+#include <sys/socket.h>
 #include <unistd.h>
 
 #if defined(__APPLE__)
@@ -28,7 +29,15 @@ namespace {
 int LinkFd() {
   static const int fd = [] {
     const char* e = Env("LINK_FD");
-    return e && *e ? std::atoi(e) : -1;
+    const int n = e && *e ? std::atoi(e) : -1;
+#ifdef SO_NOSIGPIPE
+    // A write after the front end is gone fails instead of killing us.
+    if (n >= 0) {
+      const int on = 1;
+      setsockopt(n, SOL_SOCKET, SO_NOSIGPIPE, &on, sizeof on);
+    }
+#endif
+    return n;
   }();
   return fd;
 }
@@ -138,11 +147,11 @@ bool ReadLines(std::vector<std::string>* out, int wait_ms) {
 
 std::vector<std::string> g_held;  // lines read while waiting for an answer
 
-void HostLinkReadLines(std::vector<std::string>* out) {
-  if (!HostEmbedded()) return;
+bool HostLinkReadLines(std::vector<std::string>* out) {
+  if (!HostEmbedded()) return true;
   out->insert(out->end(), g_held.begin(), g_held.end());
   g_held.clear();
-  ReadLines(out, 0);
+  return ReadLines(out, 0);
 }
 
 bool HostLinkAsk(const std::string& line, const std::string& prefix, std::string* answer) {
